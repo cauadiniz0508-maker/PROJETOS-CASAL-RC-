@@ -276,7 +276,7 @@
             color: #ff4444;
         }
 
-        /* --- CONTROLES TOUCH (MOBILE) --- */
+        /* Controles Mobile */
         #mobile-controls {
             display: none;
             position: absolute;
@@ -288,7 +288,6 @@
             z-index: 5;
         }
 
-        /* Base do Joystick */
         #joystick-base {
             position: absolute;
             bottom: 35px;
@@ -302,7 +301,6 @@
             touch-action: none;
         }
 
-        /* Bolinha de Direção */
         #joystick-stick {
             position: absolute;
             top: 50%;
@@ -317,7 +315,6 @@
             pointer-events: none;
         }
 
-        /* Botão de Disparo Lateral Direito */
         #shoot-btn {
             position: absolute;
             bottom: 40px;
@@ -349,7 +346,6 @@
     <div id="game-container">
         <canvas id="gameCanvas" width="960" height="540"></canvas>
 
-        <!-- Controles Touch para Telas Mobile -->
         <div id="mobile-controls">
             <div id="joystick-base">
                 <div id="joystick-stick"></div>
@@ -357,7 +353,6 @@
             <div id="shoot-btn">FEIXE</div>
         </div>
 
-        <!-- TELA 1: Seleção de Modo -->
         <div id="start-screen" class="overlay">
             <h1>HERÓI DO CLIMA</h1>
             <p>Escolha o modo de jogo para começar:</p>
@@ -378,7 +373,6 @@
             <button class="btn" onclick="goToInstructions()">CONTINUAR</button>
         </div>
 
-        <!-- TELA 2: Instruções -->
         <div id="instructions-screen" class="overlay" style="display: none;">
             <h1>COMO JOGAR</h1>
             <div class="instructions-box">
@@ -398,7 +392,6 @@
             <button class="btn" id="btn-next-step" onclick="handleInstructionsNext()">AVANÇAR</button>
         </div>
 
-        <!-- TELA 3: Seleção de Personagem -->
         <div id="char-screen" class="overlay" style="display: none;">
             <h1>SELEÇÃO DE PERSONAGEM</h1>
             <p>Escolha o seu herói:</p>
@@ -417,7 +410,6 @@
             <button class="btn" onclick="startGame()">CONFIRMAR E JOGAR</button>
         </div>
 
-        <!-- TELA 4: Game Over -->
         <div id="game-over" class="overlay" style="display: none;">
             <h1>FIM DE JOGO</h1>
             <p id="final-score" style="font-size: 18px; font-weight: bold; color: #00e5ff; margin-bottom: 10px;">Pontuação Final: 000000</p>
@@ -446,15 +438,29 @@
         const ctx = canvas.getContext('2d');
         ctx.imageSmoothingEnabled = false;
 
+        // Canvas temporário para compor a fusão dos dois fundos (fundo.png e fundoazul.png)
+        const bgBufferCanvas = document.createElement('canvas');
+        bgBufferCanvas.width = 960;
+        bgBufferCanvas.height = 540;
+        const bgBufferCtx = bgBufferCanvas.getContext('2d');
+
         let gameMode = '1P';
         let p1Name = "Herói 1";
         let p2Name = "Herói 2";
 
-        const bgImage = new Image();
-        let isBgLoaded = false;
-        bgImage.src = 'fundo.png';
-        bgImage.onload = () => { isBgLoaded = true; drawBackground(); };
+        // Imagem 1: Fundo alaranjado inicial
+        const bgOrangeImage = new Image();
+        let isBgOrangeLoaded = false;
+        bgOrangeImage.src = 'fundo.png';
+        bgOrangeImage.onload = () => { isBgOrangeLoaded = true; drawBackground(); };
 
+        // Imagem 2: Fundo azul limpo de transição
+        const bgBlueImage = new Image();
+        let isBgBlueLoaded = false;
+        bgBlueImage.src = 'fundoazul.png';
+        bgBlueImage.onload = () => { isBgBlueLoaded = true; drawBackground(); };
+
+        // Prédios (Camada intermediária - não sofre alteração de cor)
         const buildingsImage = new Image();
         let isBuildingsLoaded = false;
         buildingsImage.src = '02.png';
@@ -717,7 +723,7 @@
             if (e.button === 0) keys.p1Shoot = false;
         });
 
-        // --- SISTEMA DE CONTROLES TOUCH / JOYSTICK ANALÓGICO ---
+        // --- CONTROLES TOUCH / JOYSTICK ---
         const joystickBase = document.getElementById('joystick-base');
         const joystickStick = document.getElementById('joystick-stick');
         const shootBtn = document.getElementById('shoot-btn');
@@ -783,13 +789,11 @@
 
             joystickStick.style.transform = `translate(calc(-50% + ${deltaX}px), calc(-50% + ${deltaY}px))`;
 
-            // Configuração dos Deadzones e Direções
             keys.p1Left = deltaX < -15;
             keys.p1Right = deltaX > 15;
             keys.p1Jump = deltaY < -20;
         }
 
-        // Botão de Disparo Touch
         shootBtn.addEventListener('touchstart', (e) => {
             e.preventDefault();
             keys.p1Shoot = true;
@@ -955,30 +959,33 @@
             }
         }
 
+        // --- TRANSIÇÃO GRADUAL ENTRE FUNDO.PNG E FUNDOAZUL.PNG ---
         function drawBackground() {
-            if (isBgLoaded) {
-                ctx.drawImage(bgImage, 0, 0, canvas.width, canvas.height);
+            bgBufferCtx.clearRect(0, 0, bgBufferCanvas.width, bgBufferCanvas.height);
+
+            // Desenha a imagem base alaranjada (fundo.png)
+            if (isBgOrangeLoaded) {
+                bgBufferCtx.drawImage(bgOrangeImage, 0, 0, bgBufferCanvas.width, bgBufferCanvas.height);
             } else {
-                ctx.fillStyle = '#1b1b2f';
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                bgBufferCtx.fillStyle = '#1b1b2f';
+                bgBufferCtx.fillRect(0, 0, bgBufferCanvas.width, bgBufferCanvas.height);
             }
 
+            // Calcula o progresso de limpeza com base nos pontos (atinge o azul completo em 2500 pts)
             const cleanProgress = Math.min(score / 2500, 1.0);
-            
-            ctx.save();
-            const orangeOpacity = Math.max(0, 0.45 * (1 - cleanProgress));
-            if (orangeOpacity > 0) {
-                ctx.fillStyle = `rgba(230, 90, 0, ${orangeOpacity})`;
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Sobrepõe suavemente o fundo azul limpo (fundoazul.png) com opacidade dinâmica
+            if (isBgBlueLoaded && cleanProgress > 0) {
+                bgBufferCtx.save();
+                bgBufferCtx.globalAlpha = cleanProgress;
+                bgBufferCtx.drawImage(bgBlueImage, 0, 0, bgBufferCanvas.width, bgBufferCanvas.height);
+                bgBufferCtx.restore();
             }
 
-            const blueOpacity = 0.20 * cleanProgress;
-            if (blueOpacity > 0) {
-                ctx.fillStyle = `rgba(0, 180, 255, ${blueOpacity})`;
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
-            }
-            ctx.restore();
+            // Renderiza o fundo com a fusão aplicada no canvas do jogo
+            ctx.drawImage(bgBufferCanvas, 0, 0);
 
+            // Desenha a camada dos prédios (02.png) Intacta sem sofrer interferência de cor
             if (isBuildingsLoaded) {
                 ctx.drawImage(buildingsImage, 0, 0, canvas.width, canvas.height);
             }
@@ -1099,7 +1106,7 @@
             }
         }
 
-        // --- SISTEMA DE RANKING HISTÓRICO ---
+        // --- HISTÓRICO DE RANKING ---
         function saveAndGetScores(currentScore) {
             let history = JSON.parse(localStorage.getItem('hero_clima_history')) || [];
 
